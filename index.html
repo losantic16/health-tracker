@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的健康紀錄本</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f7f9fc; color: #333; padding: 20px; }
+        .container { max-width: 500px; margin: 0 auto; }
+        h1 { text-align: center; color: #5a67d8; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .card h2 { margin-top: 0; color: #4a5568; font-size: 1.2rem; border-bottom: 2px solid #edf2f7; padding-bottom: 10px; }
+        label { display: block; margin-top: 10px; font-weight: bold; font-size: 0.9rem; }
+        input[type="date"], input[type="text"], input[type="file"] { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #cbd5e0; border-radius: 6px; box-sizing: border-box; }
+        button { margin-top: 15px; width: 100%; padding: 10px; background-color: #5a67d8; color: white; border: none; border-radius: 6px; font-size: 1rem; cursor: pointer; }
+        button:hover { background-color: #4c51bf; }
+        ul { list-style-type: none; padding: 0; }
+        li { background: #edf2f7; margin-top: 8px; padding: 10px; border-radius: 6px; display: flex; justify-content: space-between; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌸 我的健康紀錄本</h1>
+
+        <!-- 生理期紀錄區塊 -->
+        <div class="card">
+            <h2>🩸 生理期紀錄</h2>
+            <label>開始日期</label>
+            <input type="date" id="periodDate">
+            <button onclick="saveData('period')">儲存紀錄</button>
+            <ul id="periodList"></ul>
+        </div>
+
+        <!-- 飲食紀錄區塊 -->
+        <div class="card">
+            <h2>🍽️ 飲食紀錄</h2>
+            <label>日期</label>
+            <input type="date" id="dietDate">
+            <label>吃了什麼？</label>
+            <input type="text" id="dietItem" placeholder="例如：燕麥粥、黑咖啡">
+            <button onclick="saveData('diet')">儲存紀錄</button>
+            <ul id="dietList"></ul>
+        </div>
+
+        <!-- 體重匯入區塊 (歐姆龍) -->
+        <div class="card">
+            <h2>⚖️ 體重紀錄 (支援歐姆龍 CSV 匯入)</h2>
+            <label>上傳歐姆龍匯出的 CSV 檔案</label>
+            <input type="file" id="omronFile" accept=".csv">
+            <button onclick="importOmron()">匯入資料</button>
+            <ul id="weightList"></ul>
+        </div>
+    </div>
+
+    <script>
+        // 初始化載入資料
+        window.onload = function() {
+            renderList('period', 'periodList', '日來了');
+            renderList('diet', 'dietList', '');
+            renderList('weight', 'weightList', 'kg');
+        };
+
+        // 儲存一般資料 (生理期/飲食)
+        function saveData(type) {
+            let date = document.getElementById(type + 'Date').value;
+            if (!date) return alert('請選擇日期！');
+            
+            let val = type === 'diet' ? document.getElementById('dietItem').value : '';
+            if (type === 'diet' && !val) return alert('請輸入飲食內容！');
+
+            let dataObj = { date: date, value: val };
+            let currentData = JSON.parse(localStorage.getItem(type + 'Data')) || [];
+            currentData.push(dataObj);
+            
+            // 依日期排序
+            currentData.sort((a, b) => new Date(b.date) - new Date(a.date));
+            localStorage.setItem(type + 'Data', JSON.stringify(currentData));
+            
+            let suffix = type === 'period' ? '日來了' : '';
+            renderList(type, type + 'List', suffix);
+        }
+
+        // 匯入歐姆龍 CSV 資料
+        function importOmron() {
+            let fileInput = document.getElementById('omronFile');
+            if (!fileInput.files[0]) return alert('請先選擇 CSV 檔案！');
+
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                let text = e.target.result;
+                let rows = text.split('\n');
+                let weightData = [];
+
+                // 簡易解析：假設歐姆龍 CSV 格式包含日期與體重數字
+                for (let i = 1; i < rows.length; i++) {
+                    let cols = rows[i].split(',');
+                    if (cols.length >= 2 && cols[0]) {
+                        // 取第一欄(日期)與第二欄(體重)，依實際 CSV 格式微調
+                        weightData.push({ date: cols[0].replace(/"/g, '').trim(), value: cols[1].replace(/"/g, '').trim() });
+                    }
+                }
+                
+                localStorage.setItem('weightData', JSON.stringify(weightData));
+                renderList('weight', 'weightList', 'kg');
+                alert('匯入成功！');
+            };
+            reader.readAsText(fileInput.files[0]);
+        }
+
+        // 顯示列表畫面
+        function renderList(storageKey, elementId, suffix) {
+            let data = JSON.parse(localStorage.getItem(storageKey + 'Data')) || [];
+            let listElement = document.getElementById(elementId);
+            listElement.innerHTML = '';
+            
+            data.forEach(item => {
+                let li = document.createElement('li');
+                let displayVal = item.value ? ` - ${item.value}` : '';
+                li.innerText = `${item.date}${displayVal} ${suffix}`;
+                listElement.appendChild(li);
+            });
+        }
+    </script>
+</body>
+</html>
